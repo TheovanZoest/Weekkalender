@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14324f">
+<meta name="robots" content="noindex, nofollow">
+<title>Weekkalender</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+    :root {
+        --fs: 17px;
+        --navy: #14324f; --ink: #0b1a2b; --muted: #64748b; --line: #e2e8f0;
+        --bg: #eef2f6; --card: #fff; --today: #1565c0; --green: #0b6e4f; --red: #a11d1d;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { font-size: var(--fs); }
+    body { margin: 0; background: var(--bg); color: var(--ink);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.4; }
+    button { font: inherit; color: inherit; border: none; background: none; cursor: pointer; }
+
+    /* Bovenbalk */
+    .top { position: sticky; top: 0; z-index: 20; background: var(--navy); color: #fff;
+        display: flex; align-items: center; gap: 6px; padding: 10px 10px 10px 14px;
+        padding-top: max(10px, env(safe-area-inset-top)); box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+    .top h1 { font-size: min(1.15rem, 20px); margin: 0; flex: 1; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tbtn { min-width: 44px; height: 44px; border-radius: 10px; background: rgba(255,255,255,.12);
+        font-size: 1.15rem; display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; color: #fff; }
+    .tbtn:active { background: rgba(255,255,255,.25); }
+    #syncBtn { font-size: .85rem; gap: 4px; }
+    #syncBtn.ok { background: rgba(46, 170, 110, .35); }
+    #syncBtn.fout { background: rgba(220, 60, 60, .55); }
+    #syncBtn.bezig { background: rgba(240, 190, 80, .35); }
+
+    /* Balken */
+    .banner { margin: 10px 10px 0; padding: 12px 14px; border-radius: 12px; font-size: .92rem; display: none; }
+    .banner.show { display: block; }
+    .banner.key { background: #fff4d6; border: 1px solid #f0c36d; color: #6b4500; }
+    .banner.key.verlopen { background: #fdecec; border-color: #f3b4b4; color: var(--red); }
+    .banner .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+    .btn { min-height: 44px; padding: 8px 16px; border-radius: 10px; background: #e9edf2; font-weight: 600; font-size: .95rem; }
+    .btn.primary { background: var(--green); color: #fff; }
+    .btn.danger { background: #fdecec; color: var(--red); }
+    .btn:disabled { opacity: .5; }
+
+    /* Vandaag / morgen */
+    #todayBar { margin: 10px 10px 0; background: var(--card); border-radius: 14px; padding: 12px 14px;
+        box-shadow: 0 1px 3px rgba(0,0,0,.06); border-left: 5px solid var(--today); }
+    #todayBar .tb-row { display: flex; gap: 10px; }
+    #todayBar .tb-row + .tb-row { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
+    #todayBar .tb-when { font-weight: 700; min-width: 4.6em; color: var(--today); }
+    #todayBar .tb-what { flex: 1; font-size: .95rem; }
+    #todayBar .tb-what div + div { margin-top: 2px; }
+    #todayBar .leeg { color: var(--muted); font-style: italic; }
+
+    /* Weken */
+    #weeks { padding: 0 10px 110px; }
+    .week { margin-top: 14px; }
+    .whead { position: sticky; top: var(--topH, 64px); z-index: 5; background: var(--bg);
+        padding: 8px 4px 6px; display: flex; align-items: baseline; gap: 8px; border-bottom: 2px solid #cbd5e1; }
+    .whead .wnr { font-weight: 800; font-size: 1.05rem; }
+    .whead .wrange { color: var(--muted); font-size: .9rem; flex: 1; }
+    .whead .wmonth { font-weight: 700; font-size: .85rem; color: var(--navy); text-transform: uppercase; }
+    .day { background: var(--card); border-radius: 12px; margin-top: 8px; padding: 10px 12px 12px;
+        box-shadow: 0 1px 2px rgba(0,0,0,.05); border: 2px solid transparent; }
+    .day:active { background: #f6f9fc; }
+    .day.today { border-color: var(--today); }
+    .day.flash { animation: flash 1.6s ease; }
+    @keyframes flash { 0%, 40% { background: #fff4b8; } 100% { background: var(--card); } }
+    .dhead { display: flex; align-items: center; gap: 10px; }
+    .dnum { font-size: 1.35rem; font-weight: 800; min-width: 1.7em; text-align: center; border-radius: 8px; }
+    .today .dnum { background: var(--today); color: #fff; }
+    .dname { font-weight: 700; text-transform: capitalize; flex: 1; }
+    .weekend .dname, .weekend .dnum { color: #c2185b; }
+    .today.weekend .dnum { color: #fff; }
+    .dmon { color: var(--muted); font-size: .85rem; }
+    .recs { margin-top: 6px; display: flex; flex-direction: column; gap: 3px; }
+    .rec { font-size: .9rem; padding: 3px 8px; border-radius: 6px; border-left: 4px solid; background: #f6f7f9; }
+    .rec.holiday { border-color: #0b6e4f; color: #0b6e4f; font-style: italic; background: #eef8f3; }
+    .rec.type-verjaardag { border-color: #d6336c; }
+    .rec.type-jubileum { border-color: #7c3aed; }
+    .rec.type-afspraak { border-color: #2563eb; }
+    .rec.type-herinnering { border-color: #d97706; }
+    .note { margin-top: 6px; white-space: pre-wrap; word-break: break-word; font-size: 1rem; }
+    .note.empty { color: #a0aab8; font-style: italic; font-size: .92rem; }
+    .loading { text-align: center; color: var(--muted); padding: 16px; font-size: .9rem; }
+
+    #fabToday { position: fixed; right: 14px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 15;
+        background: var(--today); color: #fff; font-weight: 700; border-radius: 28px; padding: 14px 20px;
+        box-shadow: 0 4px 14px rgba(21,101,192,.4); font-size: 1rem; }
+
+    /* Vensters (van onderen) */
+    .sheet-bg { position: fixed; inset: 0; background: rgba(10, 20, 35, .45); z-index: 40; display: none; }
+    .sheet-bg.open { display: block; }
+    .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 92vh; overflow-y: auto; background: #fff;
+        border-radius: 18px 18px 0 0; padding: 16px 16px max(20px, env(safe-area-inset-bottom)); z-index: 41;
+        transform: translateY(105%); transition: transform .22s ease; }
+    .sheet.open { transform: translateY(0); }
+    .sheet h2 { font-size: 1.15rem; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+    .sheet h2 .x { margin-left: auto; width: 40px; height: 40px; border-radius: 20px; background: #eef1f5; font-size: 1.1rem; }
+    .sheet textarea { width: 100%; min-height: 9em; font: inherit; font-size: 1.05rem; padding: 10px 12px;
+        border: 2px solid #cbd5e1; border-radius: 10px; resize: vertical; }
+    .sheet textarea:focus, .sheet input:focus { outline: none; border-color: var(--today); }
+    .sheet .row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .sheet .row .btn { flex: 1; }
+    .sheet label.lbl { display: block; font-weight: 700; font-size: .9rem; margin: 12px 0 4px; }
+    .sheet input[type=password], .sheet input[type=text], .sheet input[type=search], .sheet input[type=date] {
+        width: 100%; font: inherit; padding: 10px 12px; border: 2px solid #cbd5e1; border-radius: 10px; }
+    .sheet .hint { font-size: .85rem; color: var(--muted); margin-top: 6px; }
+    .status { background: #f1f7f4; border: 1px solid #cfe7da; border-radius: 10px; padding: 10px 12px; font-size: .92rem; }
+    .status .err { color: var(--red); }
+    .chk { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: .95rem; }
+    .chk input { width: 22px; height: 22px; }
+    .sizes { display: flex; gap: 8px; }
+    .sizes .btn { flex: 1; }
+    .sizes .btn.on { background: var(--navy); color: #fff; }
+    .box { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+
+    /* Zoeken */
+    .res-group { font-weight: 700; font-size: .85rem; color: var(--muted); margin: 14px 0 4px; text-transform: uppercase; }
+    .res { padding: 10px 12px; border-radius: 10px; background: #f6f8fb; margin-top: 6px; }
+    .res:active { background: #e6eef8; }
+    .res .rd { font-weight: 700; font-size: .85rem; color: var(--today); display: block; }
+    .res mark { background: #fff0a8; padding: 0 1px; }
+    .empty-res { color: var(--muted); font-style: italic; margin-top: 12px; }
+
+    /* Welkom */
+    #welcome { margin: 16px 10px; background: #fff; border-radius: 14px; padding: 18px 16px; display: none; }
+    #welcome.show { display: block; }
+    #welcome h2 { margin: 0 0 8px; font-size: 1.2rem; }
+    #welcome ol { padding-left: 1.2em; margin: 8px 0; }
+    #welcome li { margin: 6px 0; }
+</style>
+</head>
+<body>
+
+<header class="top">
+    <h1 id="topTitle">Weekkalender</h1>
+    <button class="tbtn" id="searchBtn" title="Zoeken" aria-label="Zoeken">🔍</button>
+    <button class="tbtn" id="dateBtn" title="Naar datum" aria-label="Naar datum">📅</button>
+    <button class="tbtn" id="syncBtn" title="Synchroniseren" aria-label="Synchroniseren">☁️ <span id="syncLabel"></span></button>
+</header>
+<input type="date" id="datePick" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;left:50%;top:60px">
+
+<div class="banner key" id="keyBanner">
+    <div>🔑 <span id="keyBannerText"></span></div>
+    <div class="row">
+        <button class="btn primary" id="keyBannerBtn">Wat moet ik doen?</button>
+        <button class="btn" id="keyBannerLater">Later</button>
+    </div>
+</div>
+
+<div id="welcome">
+    <h2>👋 Welkom</h2>
+    <p>Deze telefoon is nog niet gekoppeld aan uw kalender op de PC.</p>
+    <ol>
+        <li>Open op de PC uw weekkalender en klik op het <b>wolkje</b>.</li>
+        <li>Klik op <b>📱 Telefoon koppelen</b>. Er verschijnt een QR-code.</li>
+        <li>Richt de <b>camera</b> van deze telefoon op de QR-code en tik op de link die verschijnt.</li>
+    </ol>
+    <p class="hint" style="color:#64748b;font-size:.88rem">Liever de sleutel zelf plakken? Tik dan rechtsboven op het wolkje.</p>
+</div>
+
+<div id="todayBar" style="display:none"></div>
+<main id="weeks"></main>
+<button id="fabToday">📍 Vandaag</button>
+
+<!-- Notitie bewerken -->
+<div class="sheet-bg" id="bg"></div>
+<div class="sheet" id="editSheet">
+    <h2><span id="editTitle"></span><button class="x" data-close>✕</button></h2>
+    <div class="recs" id="editRecs"></div>
+    <label class="lbl" for="editText">Notitie</label>
+    <textarea id="editText" placeholder="Typ hier… (de microfoon op het toetsenbord werkt ook)"></textarea>
+    <div class="row">
+        <button class="btn primary" id="editSave">💾 Opslaan</button>
+        <button class="btn" data-close>Annuleren</button>
+    </div>
+    <div class="row"><button class="btn danger" id="editClear">🗑 Notitie wissen</button></div>
+</div>
+
+<!-- Zoeken -->
+<div class="sheet" id="searchSheet">
+    <h2>🔍 Zoeken<button class="x" data-close>✕</button></h2>
+    <input type="search" id="searchInput" placeholder="Bijv. tandarts, Fleur, kapper…" enterkeyhint="search" autocomplete="off">
+    <div id="searchResults"></div>
+</div>
+
+<!-- Synchroniseren + instellingen -->
+<div class="sheet" id="syncSheet">
+    <h2>☁️ Synchroniseren<button class="x" data-close>✕</button></h2>
+    <div class="status" id="syncStatus"></div>
+
+    <div id="syncOn">
+        <div class="row">
+            <button class="btn primary" id="syncNowBtn">🔄 Nu bijwerken</button>
+        </div>
+        <div class="box">
+            <b>🔑 Sleutel geldig tot</b>
+            <input type="date" id="expEdit" style="margin-top:6px">
+            <label class="chk"><input type="checkbox" id="noExpEdit"> verloopt nooit</label>
+            <div class="row"><button class="btn" id="expSave">💾 Datum opslaan</button></div>
+            <p class="hint">Twee weken voordat de sleutel verloopt, verschijnt een waarschuwing. Gebruik dezelfde datum als op de PC.</p>
+        </div>
+        <div class="box">
+            <div class="row"><button class="btn" id="newKeyBtn">🔑 Andere sleutel invullen</button>
+            <button class="btn danger" id="offBtn">Ontkoppelen</button></div>
+        </div>
+    </div>
+
+    <div id="syncSetup">
+        <p style="font-size:.95rem;margin:12px 0 0">Het makkelijkst koppelt u via de QR-code: PC-kalender → wolkje → <b>📱 Telefoon koppelen</b>. U kunt de sleutel ook hier plakken:</p>
+        <label class="lbl" for="tokenIn">GitHub-sleutel (dezelfde als op de PC)</label>
+        <input type="password" id="tokenIn" placeholder="ghp_…" autocomplete="off" spellcheck="false">
+        <label class="lbl" for="expIn">Sleutel geldig tot</label>
+        <input type="date" id="expIn">
+        <label class="chk"><input type="checkbox" id="noExpIn"> verloopt nooit</label>
+        <div class="row"><button class="btn primary" id="connectBtn">🔗 Koppelen</button></div>
+    </div>
+
+    <div class="box">
+        <b>🔠 Lettergrootte</b>
+        <div class="sizes" style="margin-top:8px">
+            <button class="btn" data-size="15">A</button>
+            <button class="btn" data-size="17">A+</button>
+            <button class="btn" data-size="19">A++</button>
+            <button class="btn" data-size="21">A+++</button>
+        </div>
+    </div>
+    <p class="hint">Terugkerende items (verjaardagen, afspraken, herinneringen) beheert u op de PC; hier ziet u ze alleen. Deze pagina werkt ook zonder internet; wijzigingen gaan mee zodra er weer verbinding is.</p>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+// ══════════ Constanten ══════════
+const DAYS = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
+const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+const MONTHS_SHORT = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+const TYPES = {
+    verjaardag: { icon: '🎂' }, jubileum: { icon: '💍' }, afspraak: { icon: '📌' }, herinnering: { icon: '🔔' }
+};
+const TYPE_ORDER = ['verjaardag', 'jubileum', 'afspraak', 'herinnering'];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Opslag op deze telefoon
+const DATA_KEY = 'wkm_data';          // { notes, recurring, settings }
+const UI_KEY = 'wkm_ui';              // { fs }
+const SYNC_CFG = 'wkm_sync_cfg';      // { token, gistId, login, last, expiryManual, noExpiry, expired }
+const SYNC_BASE = 'wkm_sync_base';
+const KEY_LATER = 'wkm_sleutel_later';
+const GIST_FILE = 'weekkalender.json';
+const GH_API = 'https://api.github.com';
+
+const $ = id => document.getElementById(id);
+function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+function lsSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
+
+let data = lsGet(DATA_KEY) || { notes: {}, recurring: [], settings: { showHolidays: true } };
+if (!data.notes) data.notes = {};
+if (!Array.isArray(data.recurring)) data.recurring = [];
+if (!data.settings) data.settings = { showHolidays: true };
+function saveData() { lsSet(DATA_KEY, data); }
+let ui = lsGet(UI_KEY) || { fs: 17 };
+
+// ══════════ Datum-hulpjes ══════════
+function pad(n) { return String(n).padStart(2, '0'); }
+function dateKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function parseKey(k) { const p = k.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+function todayKey() { return dateKey(new Date()); }
+function addDays(date, n) { const d = new Date(date); d.setDate(d.getDate() + n); return d; }
+function daysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
+function utcDays(y, m, d) { return Math.round(Date.UTC(y, m - 1, d) / 86400000); }
+function getMonday(date) { const d = new Date(date); d.setHours(0, 0, 0, 0); const w = d.getDay(); d.setDate(d.getDate() - (w === 0 ? 6 : w - 1)); return d; }
+function getWeekNumber(date) {
+    const d = new Date(date); d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7);
+    const w1 = new Date(d.getFullYear(), 0, 4);
+    return 1 + Math.round(((d - w1) / 86400000 - 3 + (w1.getDay() + 6) % 7) / 7);
+}
+function fmtLong(k) { const d = parseKey(k); return DAYS[(d.getDay() + 6) % 7] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
+function fmtShort(k) { const d = parseKey(k); return DAYS[(d.getDay() + 6) % 7].slice(0, 2) + ' ' + d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()]; }
+
+// ══════════ Tekst-hulpjes ══════════
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function htmlToText(html) {
+    if (!html) return '';
+    const prepared = html.replace(/<br\s*\/?>/gi, '\n').replace(/<(div|p)(\s[^>]*)?>/gi, '\n');
+    const doc = new DOMParser().parseFromString(prepared, 'text/html');
+    let t = (doc.body.textContent || '').replace(/\u00a0/g, ' ');
+    return t.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{2,}/g, '\n').trim();
+}
+function textToHtml(t) { return esc(t).replace(/\n/g, '<br>'); }
+function norm(t) { return String(t).toLowerCase().replace(/\s+/g, ' ').trim(); }
+
+// ══════════ Terugkerende items (zelfde regels als op de PC) ══════════
+function occurs(item, key) {
+    if (!item.start || key < item.start) return false;
+    if (item.end && key > item.end) return false;
+    const [y, m, d] = key.split('-').map(Number);
+    const [sy, sm, sd] = item.start.split('-').map(Number);
+    switch (item.freq) {
+        case 'year': return m === sm && d === Math.min(sd, daysInMonth(y, m));
+        case 'month': case 'quarter': {
+            const md = (y - sy) * 12 + (m - sm);
+            if (item.freq === 'quarter' && md % 3 !== 0) return false;
+            return d === Math.min(sd, daysInMonth(y, m));
+        }
+        case 'week': return (utcDays(y, m, d) - utcDays(sy, sm, sd)) % (7 * (item.interval || 1)) === 0;
+    }
+    return false;
+}
+function itemLabel(item, key) {
+    let t = item.title;
+    const showYears = typeof item.showYears === 'boolean' ? item.showYears : (item.type === 'verjaardag' || item.type === 'jubileum');
+    if (showYears && item.freq === 'year') {
+        const n = Number(key.slice(0, 4)) - Number(item.start.slice(0, 4));
+        if (n > 0) t += item.type === 'verjaardag' ? ` (wordt ${n})` : ` (${n} jaar)`;
+    }
+    return t;
+}
+function sortedItems() {
+    return data.recurring.slice().sort((a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type) || String(a.title).localeCompare(String(b.title)));
+}
+function nextOccurrence(item, fromKey) {
+    const d = parseKey(!item.start || fromKey < item.start ? (item.start || fromKey) : fromKey);
+    for (let i = 0; i < 800; i++) {
+        const k = dateKey(d);
+        if (item.end && k > item.end) return null;
+        if (occurs(item, k) && !(item.skips || []).includes(k)) return k;
+        d.setDate(d.getDate() + 1);
+    }
+    return null;
+}
+
+// ══════════ Feestdagen ══════════
+const holidayCache = {};
+function easter(y) {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+    const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+    const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    return new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+}
+function nthWeekday(y, m0, wd, n) { const f = new Date(y, m0, 1); return new Date(y, m0, 1 + (wd - f.getDay() + 7) % 7 + (n - 1) * 7); }
+function lastSunday(y, m0) { const d = new Date(y, m0 + 1, 0); d.setDate(d.getDate() - d.getDay()); return d; }
+function getHolidays(y) {
+    if (holidayCache[y]) return holidayCache[y];
+    const map = {}, add = (d, n) => { const k = dateKey(d); (map[k] = map[k] || []).push(n); };
+    const e = easter(y);
+    add(new Date(y, 0, 1), 'Nieuwjaarsdag');
+    [-49, -48, -47].forEach(o => add(addDays(e, o), 'Carnaval'));
+    add(lastSunday(y, 2), 'Zomertijd (klok 1 uur vooruit)');
+    add(addDays(e, -2), 'Goede Vrijdag'); add(e, 'Eerste Paasdag'); add(addDays(e, 1), 'Tweede Paasdag');
+    const kd = new Date(y, 3, 27); add(kd.getDay() === 0 ? new Date(y, 3, 26) : kd, 'Koningsdag');
+    add(new Date(y, 4, 4), 'Dodenherdenking'); add(new Date(y, 4, 5), 'Bevrijdingsdag');
+    add(nthWeekday(y, 4, 0, 2), 'Moederdag'); add(addDays(e, 39), 'Hemelvaartsdag');
+    add(addDays(e, 49), 'Eerste Pinksterdag'); add(addDays(e, 50), 'Tweede Pinksterdag');
+    add(nthWeekday(y, 5, 0, 3), 'Vaderdag'); add(nthWeekday(y, 8, 2, 3), 'Prinsjesdag');
+    add(lastSunday(y, 9), 'Wintertijd (klok 1 uur terug)');
+    add(new Date(y, 11, 5), 'Sinterklaasavond'); add(new Date(y, 11, 24), 'Kerstavond');
+    add(new Date(y, 11, 25), 'Eerste Kerstdag'); add(new Date(y, 11, 26), 'Tweede Kerstdag');
+    add(new Date(y, 11, 31), 'Oudejaarsdag');
+    return (holidayCache[y] = map);
+}
+function holidaysOn(key) {
+    if (data.settings.showHolidays === false) return [];
+    return getHolidays(Number(key.slice(0, 4)))[key] || [];
+}
+
+// Alles wat op een dag staat: { recs: [{cls, text}], noteText }
+function dayContent(key) {
+    const noteText = htmlToText(data.notes[key] || '');
+    const nn = norm(noteText);
+    const recs = [];
+    holidaysOn(key).forEach(name => {
+        if (nn.includes(norm(name.split(' (')[0]))) return;
+        recs.push({ cls: 'holiday', text: '★ ' + name });
+    });
+    sortedItems().forEach(item => {
+        if (!occurs(item, key) || (item.skips || []).includes(key)) return;
+        if (nn.includes(norm(item.title))) return;
+        const t = TYPES[item.type] || { icon: '•' };
+        recs.push({ cls: 'type-' + item.type, text: t.icon + ' ' + itemLabel(item, key) });
+    });
+    return { recs, noteText };
+}
+
+// ══════════ Weken tonen (oneindig scrollen) ══════════
+let firstMonday = null, lastMonday = null;   // eerste en laatste getoonde week
+const weeksEl = $('weeks');
+
+function weekEl(monday) {
+    const sec = document.createElement('section');
+    sec.className = 'week';
+    sec.dataset.monday = dateKey(monday);
+    const sun = addDays(monday, 6);
+    const range = monday.getMonth() === sun.getMonth()
+        ? `${monday.getDate()} – ${sun.getDate()} ${MONTHS_SHORT[sun.getMonth()]}`
+        : `${monday.getDate()} ${MONTHS_SHORT[monday.getMonth()]} – ${sun.getDate()} ${MONTHS_SHORT[sun.getMonth()]}`;
+    const month = MONTHS[sun.getMonth()] + ' ' + sun.getFullYear();
+    sec.innerHTML = `<div class="whead"><span class="wnr">Week ${getWeekNumber(monday)}</span><span class="wrange">${range}</span><span class="wmonth">${month}</span></div>`;
+    for (let i = 0; i < 7; i++) sec.appendChild(dayEl(dateKey(addDays(monday, i))));
+    return sec;
+}
+function dayEl(key) {
+    const d = parseKey(key), wd = (d.getDay() + 6) % 7;
+    const el = document.createElement('div');
+    el.className = 'day' + (wd >= 5 ? ' weekend' : '') + (key === todayKey() ? ' today' : '');
+    el.dataset.key = key;
+    fillDay(el, key);
+    el.addEventListener('click', () => openEdit(key));
+    return el;
+}
+function fillDay(el, key) {
+    const d = parseKey(key), wd = (d.getDay() + 6) % 7;
+    const c = dayContent(key);
+    let html = `<div class="dhead"><span class="dnum">${d.getDate()}</span><span class="dname">${DAYS[wd]}${key === todayKey() ? ' · vandaag' : ''}</span><span class="dmon">${MONTHS_SHORT[d.getMonth()]}</span></div>`;
+    if (c.recs.length) html += '<div class="recs">' + c.recs.map(r => `<div class="rec ${r.cls}">${esc(r.text)}</div>`).join('') + '</div>';
+    html += c.noteText ? `<div class="note">${esc(c.noteText)}</div>` : '<div class="note empty">Tik om iets te noteren</div>';
+    el.innerHTML = html;
+}
+function refreshDay(key) {
+    const el = weeksEl.querySelector(`.day[data-key="${key}"]`);
+    if (el) fillDay(el, key);
+}
+function refreshAll() {
+    weeksEl.querySelectorAll('.day').forEach(el => {
+        el.classList.toggle('today', el.dataset.key === todayKey());
+        fillDay(el, el.dataset.key);
+    });
+    renderTodayBar();
+}
+
+function buildAround(date, weeksBefore) {
+    const mon = getMonday(date);
+    firstMonday = addDays(mon, -7 * (weeksBefore === undefined ? 2 : weeksBefore));
+    lastMonday = addDays(mon, 7 * 8);
+    weeksEl.innerHTML = '';
+    for (let m = new Date(firstMonday); m <= lastMonday; m = addDays(m, 7)) weeksEl.appendChild(weekEl(m));
+}
+function addAfter(n) {
+    for (let i = 0; i < n; i++) { lastMonday = addDays(lastMonday, 7); weeksEl.appendChild(weekEl(lastMonday)); }
+}
+function addBefore(n) {
+    const before = document.documentElement.scrollHeight, y = window.scrollY;
+    const frag = document.createDocumentFragment();
+    const list = [];
+    for (let i = 0; i < n; i++) { firstMonday = addDays(firstMonday, -7); list.unshift(weekEl(firstMonday)); }
+    list.forEach(w => frag.appendChild(w));
+    weeksEl.insertBefore(frag, weeksEl.firstChild);
+    window.scrollTo(0, y + document.documentElement.scrollHeight - before);
+}
+let scrollLock = false, lastY = 0;
+function onScroll() {
+    const y = window.scrollY, up = y < lastY; lastY = y;
+    if (scrollLock) return;
+    const doc = document.documentElement;
+    if (y + window.innerHeight > doc.scrollHeight - 1500) addAfter(4);
+    const firstWeek = weeksEl.firstElementChild;
+    if (firstWeek && up && y < weeksEl.offsetTop + 400) {
+        scrollLock = true; addBefore(4); setTimeout(() => { scrollLock = false; }, 60);
+    }
+    updateTitle();
+}
+function updateTitle() {
+    const y = 80 + window.scrollY;
+    let cur = null;
+    weeksEl.querySelectorAll('.week').forEach(w => { if (w.offsetTop <= y + 60) cur = w; });
+    const w = cur || weeksEl.firstElementChild;
+    if (!w) return;
+    const sun = addDays(parseKey(w.dataset.monday), 6);
+    const t = MONTHS[sun.getMonth()].charAt(0).toUpperCase() + MONTHS[sun.getMonth()].slice(1) + ' ' + sun.getFullYear();
+    if ($('topTitle').textContent !== t) $('topTitle').textContent = t;
+}
+function scrollToKey(key, flash) {
+    let el = weeksEl.querySelector(`.day[data-key="${key}"]`);
+    if (!el) { buildAround(parseKey(key)); el = weeksEl.querySelector(`.day[data-key="${key}"]`); }
+    if (!el) return;
+    scrollLock = true;
+    const headH = document.querySelector('.top').offsetHeight + 44;
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - headH - 6 });
+    setTimeout(() => { scrollLock = false; updateTitle(); }, 120);
+    if (flash) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+}
+
+// ══════════ Vandaag / morgen ══════════
+function summary(key) {
+    const c = dayContent(key);
+    const lines = c.recs.map(r => r.text);
+    if (c.noteText) c.noteText.split('\n').forEach(l => lines.push(l));
+    return lines;
+}
+function renderTodayBar() {
+    if (!syncCfg && !Object.keys(data.notes).length) { $('todayBar').style.display = 'none'; return; }
+    const t = todayKey(), m = dateKey(addDays(parseKey(t), 1));
+    const row = (label, key) => {
+        const l = summary(key);
+        return `<div class="tb-row" data-key="${key}"><span class="tb-when">${label}</span><div class="tb-what">` +
+            (l.length ? l.map(x => `<div>${esc(x)}</div>`).join('') : '<span class="leeg">niets gepland</span>') + '</div></div>';
+    };
+    $('todayBar').innerHTML = row('Vandaag', t) + row('Morgen', m);
+    $('todayBar').style.display = '';
+}
+
+// ══════════ Notitie bewerken ══════════
+let editKey = null, editOrig = '';
+function openSheet(id) {
+    document.querySelectorAll('.sheet.open').forEach(s => s.classList.remove('open'));
+    $('bg').classList.add('open'); $(id).classList.add('open');
+    history.pushState({ sheet: id }, '');
+}
+function closeSheets(fromPop) {
+    const wasOpen = !!document.querySelector('.sheet.open');
+    document.querySelectorAll('.sheet.open').forEach(s => s.classList.remove('open'));
+    $('bg').classList.remove('open');
+    if (document.activeElement) document.activeElement.blur();
+    if (wasOpen && !fromPop && history.state && history.state.sheet) history.back();
+}
+window.addEventListener('popstate', () => closeSheets(true));   // terugknop van de telefoon sluit het venster
+
+function openEdit(key) {
+    editKey = key;
+    editOrig = data.notes[key] || '';
+    $('editTitle').textContent = '📝 ' + fmtLong(key);
+    const c = dayContent(key);
+    $('editRecs').innerHTML = c.recs.map(r => `<div class="rec ${r.cls}">${esc(r.text)}</div>`).join('');
+    $('editText').value = htmlToText(editOrig);
+    openSheet('editSheet');
+    setTimeout(() => { const ta = $('editText'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 260);
+}
+function saveEdit(clear) {
+    if (!editKey) return;
+    const text = clear ? '' : $('editText').value.replace(/\s+$/g, '');
+    const nowStored = data.notes[editKey] || '';
+    let html;
+    if (!clear && text === htmlToText(editOrig)) html = editOrig;          // niets veranderd: opmaak van de PC behouden
+    else html = textToHtml(text);
+    if (!clear && nowStored !== editOrig && htmlToText(nowStored) !== htmlToText(editOrig) && htmlToText(nowStored) !== text) {
+        // Tijdens het typen is op de PC iets aan deze dag veranderd: allebei bewaren
+        html = html + '<br>⚠ Andere computer:<br>' + nowStored;
+        alert('Let op: tijdens het typen is deze dag ook op de PC gewijzigd. Beide teksten staan nu onder elkaar.');
+    }
+    if (htmlToText(html) === '') delete data.notes[editKey]; else data.notes[editKey] = html;
+    saveData();
+    const k = editKey; editKey = null;
+    closeSheets();
+    refreshDay(k); renderTodayBar();
+    if ((editOrig || '') !== (data.notes[k] || '')) scheduleSync(1500);
+}
+
+// ══════════ Zoeken ══════════
+function highlight(text, term) {
+    const lower = text.toLowerCase(); let out = '', pos = 0, i;
+    while (term && (i = lower.indexOf(term, pos)) !== -1) {
+        out += esc(text.slice(pos, i)) + '<mark>' + esc(text.slice(i, i + term.length)) + '</mark>'; pos = i + term.length;
+    }
+    return out + esc(text.slice(pos));
+}
+function snippet(text, term) {
+    const t = text.replace(/\n/g, ' · '), i = t.toLowerCase().indexOf(term);
+    if (t.length <= 120 || i < 0) return t;
+    const s = Math.max(0, i - 40), e = Math.min(t.length, i + term.length + 60);
+    return (s > 0 ? '… ' : '') + t.slice(s, e) + (e < t.length ? ' …' : '');
+}
+function doSearch() {
+    const term = norm($('searchInput').value);
+    const out = $('searchResults');
+    if (term.length < 2) { out.innerHTML = '<p class="empty-res">Typ minstens 2 letters.</p>'; return; }
+    const today = todayKey(), up = [], past = [];
+    Object.keys(data.notes).forEach(k => {
+        if (!DATE_RE.test(k)) return;
+        const t = htmlToText(data.notes[k]);
+        if (norm(t).includes(term)) (k >= today ? up : past).push({ k, t });
+    });
+    up.sort((a, b) => a.k.localeCompare(b.k)); past.sort((a, b) => b.k.localeCompare(a.k));
+    const recs = data.recurring.filter(r => norm(r.title || '').includes(term))
+        .map(r => ({ r, next: nextOccurrence(r, today) })).filter(x => x.next).sort((a, b) => a.next.localeCompare(b.next));
+    const row = (k, t) => `<div class="res" data-key="${k}"><span class="rd">${esc(fmtLong(k))}</span>${highlight(snippet(t, term), term)}</div>`;
+    let html = '';
+    if (recs.length) { html += '<div class="res-group">🔁 Terugkerend (volgende keer)</div>'; recs.forEach(x => html += row(x.next, (TYPES[x.r.type] || { icon: '•' }).icon + ' ' + itemLabel(x.r, x.next))); }
+    if (up.length) { html += '<div class="res-group">📅 Komend</div>'; up.forEach(x => html += row(x.k, x.t)); }
+    if (past.length) { html += '<div class="res-group">🕓 Geweest</div>'; past.slice(0, 60).forEach(x => html += row(x.k, x.t)); }
+    out.innerHTML = html || '<p class="empty-res">Niets gevonden. Probeer een ander woord.</p>';
+}
+
+// ══════════ Synchroniseren (dezelfde gist als de PC) ══════════
+let syncCfg = lsGet(SYNC_CFG);
+if (syncCfg && !syncCfg.token) syncCfg = null;
+let syncBusy = false, syncPending = false, syncTimer = null, syncState = 'uit', syncMsg = '';
+function saveSyncCfg() { lsSet(SYNC_CFG, syncCfg); }
+function getBase() { return lsGet(SYNC_BASE); }
+function setBase(b) { lsSet(SYNC_BASE, b); }
+
+async function gh(path, opts) {
+    opts = opts || {};
+    let res;
+    try {
+        res = await fetch(GH_API + path, {
+            method: opts.method || 'GET', cache: 'no-store',
+            headers: Object.assign({ 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + (opts.token || syncCfg.token) },
+                opts.body ? { 'Content-Type': 'application/json' } : {}),
+            body: opts.body ? JSON.stringify(opts.body) : undefined
+        });
+    } catch (e) { const err = new Error('Geen verbinding met GitHub.'); err.offline = true; throw err; }
+    if (res.status === 401 && syncCfg && !opts.token) syncCfg.expired = true;
+    if (res.status === 401) throw new Error('De GitHub-sleutel is ongeldig of verlopen.');
+    if (res.status === 404 && opts.allow404) return null;
+    if (res.status === 403 || res.status === 404) throw new Error('GitHub weigert de toegang (' + res.status + '). Staat bij de sleutel het vakje "gist" aangevinkt?');
+    if (!res.ok) throw new Error('GitHub gaf een foutmelding (' + res.status + ').');
+    return { json: await res.json(), headers: res.headers };
+}
+async function gistRead(id) {
+    const r = await gh('/gists/' + id, { allow404: true });
+    if (!r) return null;
+    const f = r.json.files && r.json.files[GIST_FILE];
+    if (!f) return null;
+    let text = f.content;
+    if (f.truncated && f.raw_url) text = await (await fetch(f.raw_url, { cache: 'no-store' })).text();
+    const d = JSON.parse(text);
+    if (!d || typeof d.notes !== 'object') throw new Error('De gegevens online zijn onleesbaar.');
+    if (!Array.isArray(d.recurring)) d.recurring = [];
+    if (!d.settings) d.settings = {};
+    return d;
+}
+async function gistFind(token) {
+    for (let page = 1; page <= 5; page++) {
+        const r = await gh('/gists?per_page=100&page=' + page, { token });
+        const f = r.json.find(g => g.files && g.files[GIST_FILE]);
+        if (f) return f;
+        if (r.json.length < 100) break;
+    }
+    return null;
+}
+async function gistWrite(id, d) {
+    await gh('/gists/' + id, { method: 'PATCH', body: { files: { [GIST_FILE]: { content: JSON.stringify(d, null, 2) } } } });
+}
+
+function pick3(b, l, r) {
+    if (l === r) return { v: l };
+    if (l === b) return { v: r };
+    if (r === b) return { v: l };
+    return { conflict: true };
+}
+function byId(list) { const m = {}; (list || []).forEach(x => { if (x && x.id) m[x.id] = JSON.stringify(x); }); return m; }
+function mergeData(base, local, remote) {
+    base = base || { notes: {}, recurring: [], settings: {} };
+    const bn = base.notes || {}, ln = local.notes, rn = remote.notes || {};
+    const notes = {}, conflicts = [];
+    new Set([...Object.keys(bn), ...Object.keys(ln), ...Object.keys(rn)]).forEach(k => {
+        if (!DATE_RE.test(k)) return;
+        const b = bn[k], l = ln[k], r = rn[k], p = pick3(b, l, r);
+        let v;
+        if (!p.conflict) v = p.v;
+        else if (l === undefined) v = r;
+        else if (r === undefined) v = l;
+        else if (htmlToText(l) === htmlToText(r)) v = l;
+        else { v = l + '<br>⚠ Andere computer:<br>' + r; conflicts.push(k); }
+        if (typeof v === 'string' && htmlToText(v) !== '') notes[k] = v;
+    });
+    const bm = byId(base.recurring), lm = byId(local.recurring), rm = byId(remote.recurring), order = [];
+    (remote.recurring || []).forEach(x => { if (x && x.id && !order.includes(x.id)) order.push(x.id); });
+    (local.recurring || []).forEach(x => { if (x && x.id && !order.includes(x.id)) order.push(x.id); });
+    const rec = [];
+    order.forEach(id => {
+        const p = pick3(bm[id], lm[id], rm[id]);
+        const v = p.conflict ? (rm[id] !== undefined ? rm[id] : lm[id]) : p.v;   // telefoon: PC wint
+        if (v !== undefined) rec.push(JSON.parse(v));
+    });
+    const ps = pick3((base.settings || {}).showHolidays, local.settings.showHolidays, (remote.settings || {}).showHolidays);
+    const sh = (ps.conflict || typeof ps.v !== 'boolean') ? ((remote.settings || {}).showHolidays !== false) : ps.v;
+    return { notes, recurring: rec, settings: { showHolidays: sh }, conflicts };
+}
+function sortedNotes(n) { const o = {}; Object.keys(n).sort().forEach(k => o[k] = n[k]); return o; }
+function sameData(a, b) {
+    return JSON.stringify(a.notes) === JSON.stringify(b.notes) && JSON.stringify(a.recurring) === JSON.stringify(b.recurring)
+        && a.settings.showHolidays === (b.settings || {}).showHolidays;
+}
+
+function scheduleSync(ms) {
+    if (!syncCfg) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => { syncTimer = null; syncNow(false); }, ms);
+}
+async function syncNow(manual) {
+    if (!syncCfg) return;
+    if (syncBusy) { syncPending = true; return; }
+    if (navigator.onLine === false) { setSyncState('offline', 'Geen internet. Uw wijzigingen gaan mee zodra er weer verbinding is.'); return; }
+    clearTimeout(syncTimer); syncTimer = null;
+    syncBusy = true;
+    setSyncState('bezig');
+    try {
+        let remote = null;
+        if (syncCfg.gistId) remote = await gistRead(syncCfg.gistId);
+        if (!remote) {
+            const f = await gistFind(syncCfg.token);
+            if (!f) throw new Error('Op GitHub staat nog geen kalender. Koppel eerst de PC-kalender.');
+            syncCfg.gistId = f.id; setBase(null);
+            remote = await gistRead(f.id);
+            if (!remote) throw new Error('De kalender op GitHub is niet te lezen.');
+        }
+        const local = { notes: data.notes, recurring: data.recurring, settings: { showHolidays: data.settings.showHolidays !== false } };
+        const merged = mergeData(getBase(), local, remote);
+        const changed = JSON.stringify(sortedNotes(merged.notes)) !== JSON.stringify(sortedNotes(data.notes))
+            || JSON.stringify(merged.recurring) !== JSON.stringify(data.recurring)
+            || merged.settings.showHolidays !== (data.settings.showHolidays !== false);
+        data = { notes: sortedNotes(merged.notes), recurring: merged.recurring, settings: merged.settings };
+        saveData();
+        const out = { version: '2.0', app: 'weekkalender', exportDate: new Date().toISOString(),
+            notes: data.notes, recurring: data.recurring, settings: data.settings };
+        if (!sameData(out, remote)) await gistWrite(syncCfg.gistId, out);
+        setBase({ notes: out.notes, recurring: out.recurring, settings: out.settings });
+        syncCfg.last = new Date().toISOString();
+        syncCfg.expired = false;
+        saveSyncCfg();
+        setSyncState('ok');
+        if (changed) refreshAll();
+        if (merged.conflicts.length) alert('Let op: op ' + merged.conflicts.length + ' dag(en) was zowel hier als op de PC iets veranderd:\n\n'
+            + merged.conflicts.map(fmtLong).join('\n') + '\n\nBeide teksten staan nu onder elkaar. Haal zelf weg wat niet klopt.');
+    } catch (e) {
+        if (e.offline) setSyncState('offline', 'Geen verbinding met GitHub. Er wordt het straks opnieuw geprobeerd.');
+        else setSyncState('fout', e.message);
+        saveSyncCfg();
+    } finally {
+        syncBusy = false;
+        if (syncPending) { syncPending = false; scheduleSync(1500); }
+    }
+}
+
+function timeShort(iso) { return new Date(iso).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }); }
+function expiryDate() {
+    if (!syncCfg || syncCfg.noExpiry || !syncCfg.expiryManual) return null;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(syncCfg.expiryManual);
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+}
+function expiryDays() {
+    const d = expiryDate(); if (!d) return null;
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    return Math.round((d - t) / 86400000);
+}
+function setSyncState(state, msg) {
+    syncState = state; syncMsg = msg || '';
+    const b = $('syncBtn');
+    b.classList.remove('ok', 'bezig', 'fout', 'offline');
+    if (state !== 'uit') b.classList.add(state);
+    let label = '';
+    if (state === 'ok') label = '✓';
+    if (state === 'bezig') label = '⏳';
+    if (state === 'offline') label = '📴';
+    if (state === 'fout') label = '⚠';
+    $('syncLabel').textContent = label;
+    updateKeyBanner();
+    renderSyncSheet();
+    $('welcome').classList.toggle('show', !syncCfg);
+}
+function updateKeyBanner() {
+    let show = false, expired = false, text = '';
+    if (syncCfg) {
+        const d = expiryDays();
+        if (syncCfg.expired || (d !== null && d < 0)) {
+            show = expired = true;
+            text = 'De GitHub-sleutel is verlopen. Uw wijzigingen gaan nu niet meer naar de PC.';
+        } else if (d !== null && d <= 14) {
+            show = true;
+            text = d === 0 ? 'De GitHub-sleutel verloopt vandaag!' : `De GitHub-sleutel verloopt over ${d} ${d === 1 ? 'dag' : 'dagen'} (${fmtShort(dateKey(expiryDate()))}).`;
+        }
+    }
+    if (show && !expired && lsGet(KEY_LATER) === todayKey()) show = false;
+    $('keyBanner').classList.toggle('show', show);
+    $('keyBanner').classList.toggle('verlopen', expired);
+    $('keyBannerLater').style.display = expired ? 'none' : '';
+    $('keyBannerText').textContent = text;
+}
+function renderSyncSheet() {
+    const on = !!syncCfg;
+    $('syncOn').style.display = on ? '' : 'none';
+    $('syncSetup').style.display = on && !showSetup ? 'none' : '';
+    let h;
+    if (!on) h = '☁️ Nog niet gekoppeld. Alles wat u hier noteert blijft op deze telefoon tot u koppelt.';
+    else {
+        h = '✅ Gekoppeld' + (syncCfg.login ? ' aan <b>' + esc(syncCfg.login) + '</b>' : '') + '.';
+        if (syncCfg.last) h += '<br>Laatst bijgewerkt: <b>' + esc(new Date(syncCfg.last).toLocaleString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) + '</b>.';
+        if (syncState === 'bezig') h += '<br>⏳ Bezig met bijwerken…';
+        if (syncState === 'offline') h += '<br>📴 ' + esc(syncMsg);
+        if (syncState === 'fout') h += '<br><span class="err">⚠ ' + esc(syncMsg) + '</span>';
+        const d = expiryDays();
+        if (syncCfg.noExpiry) h += '<br>🔑 De sleutel verloopt nooit.';
+        else if (d !== null) h += '<br>🔑 Sleutel geldig tot <b>' + esc(fmtLong(dateKey(expiryDate()))) + '</b>' + (d <= 14 ? ' — <b class="err">bijna verlopen!</b>' : '.');
+        $('expEdit').value = syncCfg.expiryManual || '';
+        $('noExpEdit').checked = !!syncCfg.noExpiry;
+        $('expEdit').disabled = !!syncCfg.noExpiry;
+    }
+    $('syncStatus').innerHTML = h;
+    document.querySelectorAll('.sizes .btn').forEach(b => b.classList.toggle('on', Number(b.dataset.size) === ui.fs));
+}
+let showSetup = false;
+
+async function connect(token, expiry, noExpiry, silent) {
+    token = String(token || '').trim();
+    if (!token) { alert('Plak eerst de sleutel.'); return false; }
+    if (!noExpiry && !expiry) { alert('Vul nog in tot wanneer de sleutel geldig is (of vink "verloopt nooit" aan).'); return false; }
+    setSyncState('bezig');
+    try {
+        const user = await gh('/user', { token });
+        const scopes = user.headers.get('x-oauth-scopes');
+        if (scopes !== null && !scopes.split(',').map(s => s.trim()).includes('gist'))
+            throw new Error('Deze sleutel mag geen gists gebruiken. Gebruik de sleutel met het vakje "gist".');
+        const found = await gistFind(token);
+        if (!found) throw new Error('Met deze sleutel is geen kalender gevonden op GitHub. Koppel eerst de PC-kalender.');
+        const sameGist = syncCfg && syncCfg.gistId === found.id;
+        syncCfg = { token, gistId: found.id, login: user.json.login || '', last: syncCfg && syncCfg.last || null,
+            expiryManual: noExpiry ? null : expiry, noExpiry: !!noExpiry, expired: false };
+        if (!sameGist) setBase(null);
+        saveSyncCfg();
+        lsSet(KEY_LATER, null);
+        showSetup = false;
+        await syncNow(true);
+        if (syncState === 'ok' && !silent) alert('Gekoppeld! Uw kalender staat nu op deze telefoon.');
+        return syncState === 'ok';
+    } catch (e) {
+        setSyncState(syncCfg ? 'fout' : 'uit', e.message);
+        alert(e.offline ? 'Geen verbinding met internet. Probeer het later opnieuw.' : e.message);
+        return false;
+    }
+}
+
+// Koppelen via QR-code van de PC: …/#koppel=<sleutel>&tot=<JJJJ-MM-DD of nooit>
+async function handleHashLink() {
+    const h = location.hash.replace(/^#/, '');
+    if (!h.includes('koppel=')) return;
+    const p = new URLSearchParams(h);
+    history.replaceState(null, '', location.pathname + location.search);   // sleutel meteen uit de adresbalk
+    const token = p.get('koppel'), tot = p.get('tot') || '';
+    const noExp = tot === 'nooit', exp = DATE_RE.test(tot) ? tot : '';
+    if (!exp && !noExp) {
+        showSetup = true; openSheet('syncSheet'); $('tokenIn').value = token;
+        alert('De sleutel is ingevuld. Vul nog in tot wanneer hij geldig is en tik op Koppelen.');
+        return;
+    }
+    await connect(token, exp, noExp, true);
+    if (syncState === 'ok') { alert('Gekoppeld! Uw kalender staat nu op deze telefoon.\n\nTip: kies in het Chrome-menu (⋮) "Toevoegen aan startscherm".'); window.scrollTo(0, 0); }
+}
+
+// ══════════ Starten ══════════
+function applyFont() {
+    document.documentElement.style.setProperty('--fs', ui.fs + 'px');
+    setTopH();
+}
+function setTopH() { document.documentElement.style.setProperty('--topH', document.querySelector('.top').offsetHeight + 'px'); }
+
+function init() {
+    applyFont();
+    buildAround(new Date(), 0);          // bovenaan: vandaag/morgen, daarna deze week
+    renderTodayBar();
+    setSyncState(syncCfg ? (syncCfg.last ? 'ok' : 'uit') : 'uit');
+    window.addEventListener('resize', setTopH);
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    $('fabToday').addEventListener('click', () => scrollToKey(todayKey(), true));
+    $('todayBar').addEventListener('click', e => { const r = e.target.closest('.tb-row'); if (r) openEdit(r.dataset.key); });
+
+    $('bg').addEventListener('click', () => closeSheets());
+    document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeSheets()));
+    $('editSave').addEventListener('click', () => saveEdit(false));
+    $('editClear').addEventListener('click', () => { if (!$('editText').value.trim() || confirm('Deze notitie wissen?')) saveEdit(true); });
+
+    $('searchBtn').addEventListener('click', () => { openSheet('searchSheet'); setTimeout(() => $('searchInput').focus(), 250); doSearch(); });
+    let st = null;
+    $('searchInput').addEventListener('input', () => { clearTimeout(st); st = setTimeout(doSearch, 250); });
+    $('searchInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); $('searchInput').blur(); } });
+    $('searchResults').addEventListener('click', e => {
+        const r = e.target.closest('.res'); if (!r) return;
+        closeSheets(); setTimeout(() => scrollToKey(r.dataset.key, true), 80);
+    });
+
+    $('dateBtn').addEventListener('click', () => {
+        const dp = $('datePick'); dp.value = todayKey();
+        try { dp.showPicker(); } catch (e) { dp.focus(); dp.click(); }
+    });
+    $('datePick').addEventListener('change', e => { if (DATE_RE.test(e.target.value)) scrollToKey(e.target.value, true); });
+
+    $('syncBtn').addEventListener('click', () => { showSetup = !syncCfg; renderSyncSheet(); openSheet('syncSheet'); });
+    $('syncNowBtn').addEventListener('click', () => syncNow(true));
+    $('connectBtn').addEventListener('click', async () => {
+        const b = $('connectBtn'); b.disabled = true;
+        const ok = await connect($('tokenIn').value, $('expIn').value, $('noExpIn').checked);
+        b.disabled = false;
+        if (ok) { $('tokenIn').value = ''; closeSheets(); }
+    });
+    $('noExpIn').addEventListener('change', e => { $('expIn').disabled = e.target.checked; });
+    $('noExpEdit').addEventListener('change', e => { $('expEdit').disabled = e.target.checked; });
+    $('expSave').addEventListener('click', () => {
+        const no = $('noExpEdit').checked, v = $('expEdit').value;
+        if (!no && !v) { alert('Kies een datum, of vink "verloopt nooit" aan.'); return; }
+        syncCfg.noExpiry = no; syncCfg.expiryManual = no ? null : v; saveSyncCfg();
+        setSyncState(syncState, syncMsg); alert('Opgeslagen.');
+    });
+    $('newKeyBtn').addEventListener('click', () => { showSetup = true; renderSyncSheet(); $('tokenIn').focus(); });
+    $('offBtn').addEventListener('click', () => {
+        if (!confirm('Deze telefoon ontkoppelen?\n\nDe kalender op de PC en online blijft gewoon bestaan.')) return;
+        syncCfg = null; saveSyncCfg(); setBase(null); setSyncState('uit');
+    });
+    $('keyBannerBtn').addEventListener('click', () => {
+        alert('Zo vernieuwt u de sleutel:\n\n1. Maak op de PC een nieuwe sleutel (PC-kalender → wolkje → 🔑 Nieuwe sleutel invullen; daar staat de uitleg).\n2. Klik daarna op de PC op 📱 Telefoon koppelen en scan de QR-code met deze telefoon.');
+    });
+    $('keyBannerLater').addEventListener('click', () => { lsSet(KEY_LATER, todayKey()); updateKeyBanner(); });
+    document.querySelectorAll('.sizes .btn').forEach(b => b.addEventListener('click', () => {
+        ui.fs = Number(b.dataset.size); lsSet(UI_KEY, ui); applyFont(); renderSyncSheet();
+    }));
+
+    // Automatisch bijwerken
+    window.addEventListener('online', () => scheduleSync(500));
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        refreshAll();                         // na middernacht: "vandaag" verschuift
+        if (syncCfg) scheduleSync(300);
+    });
+    setInterval(() => { if (syncCfg && document.visibilityState === 'visible') syncNow(false); }, 3 * 60 * 1000);
+
+    if (location.hash.includes('koppel=')) handleHashLink();
+    else if (syncCfg) syncNow(false);
+
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+}
+init();
+})();
+</script>
+</body>
+</html>
