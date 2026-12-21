@@ -921,6 +921,18 @@ function init() {
     });
     setInterval(() => { if (syncCfg && document.visibilityState === 'visible') syncNow(false); }, 3 * 60 * 1000);
 
+    // Snelkoppelingen (lang drukken op het icoon): ?notitie=vandaag|morgen of ?actie=zoeken
+    const q = new URLSearchParams(location.search);
+    if (q.has('notitie') || q.has('actie')) {
+        history.replaceState(null, '', location.pathname);
+        const n = q.get('notitie');
+        setTimeout(() => {
+            if (n === 'vandaag') openEdit(todayKey());
+            else if (n === 'morgen') openEdit(dateKey(addDays(new Date(), 1)));
+            else if (q.get('actie') === 'zoeken') $('searchBtn').click();
+        }, 150);
+    }
+
     if (location.hash.includes('koppel=')) handleHashLink();
     else if (syncCfg) syncNow(false);
 

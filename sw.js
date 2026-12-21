@@ -1,6 +1,6 @@
 // Weekkalender (telefoon) — zorgt dat de pagina ook zonder internet opent.
 // Eerst de opgeslagen versie tonen, op de achtergrond een nieuwere ophalen.
-const CACHE = 'weekkalender-v1';
+const CACHE = 'weekkalender-v2';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
