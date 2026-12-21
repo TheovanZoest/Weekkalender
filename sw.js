@@ -1,6 +1,7 @@
 // Weekkalender (telefoon) — zorgt dat de pagina ook zonder internet opent.
-// Eerst de opgeslagen versie tonen, op de achtergrond een nieuwere ophalen.
-const CACHE = 'weekkalender-v2';
+// Met internet: altijd eerst de nieuwste versie van GitHub ophalen.
+// Zonder internet: de opgeslagen versie gebruiken.
+const CACHE = 'weekkalender-v3';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -14,13 +15,11 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
     const url = new URL(e.request.url);
     if (e.request.method !== 'GET' || url.origin !== location.origin) return;   // GitHub-API niet aanraken
-    e.respondWith(caches.open(CACHE).then(async cache => {
-        const key = url.pathname.endsWith('/') ? './' : e.request;
-        const cached = await cache.match(key, { ignoreSearch: true });
-        const fresh = fetch(e.request).then(res => {
-            if (res.ok) cache.put(key, res.clone());
+    const key = url.pathname.endsWith('/') ? './' : url.pathname.split('/').pop();
+    e.respondWith(
+        fetch(e.request, { cache: 'no-cache' }).then(res => {
+            if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)); }
             return res;
-        }).catch(() => cached);
-        return cached || fresh;
-    }));
+        }).catch(() => caches.open(CACHE).then(c => c.match(key)).then(r => r || caches.match(e.request, { ignoreSearch: true })))
+    );
 });
